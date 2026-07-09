@@ -1,4 +1,4 @@
-export const BASE_URL = "http://localhost:5000";
+export const BASE_URL = "https://preppilot-ai-backend-ch4i.onrender.com";
 
 export const API_PATHS = {
   AUTH: {
