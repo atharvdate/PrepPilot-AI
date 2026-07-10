@@ -47,7 +47,7 @@ router.post("/upload-image", upload.single("image"), (req, res) => {
     });
   }
 
-  const imageUrl = `${req.protocol}://${req.get("host")}/uploads/${req.file.filename}`;
+  const imageUrl = `${process.env.BASE_URL}/uploads/${req.file.filename}`;
 
   res.status(200).json({
     imageUrl,
