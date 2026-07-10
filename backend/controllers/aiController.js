@@ -50,9 +50,19 @@ const generateInterviewQuestions = async (req, res) => {
 
     console.timeEnd("Question Generation");
 
-    const rawText = response.text;
+    const rawText = response.text.trim();
 
-    const data = JSON.parse(rawText);
+    console.log("========== GEMINI QUESTIONS ==========");
+    console.log(rawText);
+    console.log("======================================");
+
+    const cleaned = rawText
+      .replace(/^```json/i, "")
+      .replace(/^```/, "")
+      .replace(/```$/, "")
+      .trim();
+
+    const data = JSON.parse(cleaned);
 
     return res.status(200).json(data);
   } catch (error) {
@@ -93,13 +103,19 @@ const generateConceptExplanation = async (req, res) => {
 
     console.timeEnd("Concept Explanation");
 
-    const rawText = response.text;
+    const rawText = response.text.trim();
 
-console.log("========== GEMINI RESPONSE ==========");
-console.log(rawText);
-console.log("=====================================");
+    console.log("======== GEMINI EXPLANATION =========");
+    console.log(rawText);
+    console.log("=====================================");
 
-const data = JSON.parse(rawText);
+    const cleaned = rawText
+      .replace(/^```json/i, "")
+      .replace(/^```/, "")
+      .replace(/```$/, "")
+      .trim();
+
+    const data = JSON.parse(cleaned);
 
     return res.status(200).json(data);
   } catch (error) {
