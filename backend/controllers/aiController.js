@@ -7,7 +7,7 @@ const {
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 
 // Fast free model
-const MODEL = "google/gemma-3-27b-it:free";
+const MODEL = "openai/gpt-oss-120b:free";
 
 // Helper function
 async function askAI(prompt) {
