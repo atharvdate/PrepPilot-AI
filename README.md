@@ -41,7 +41,7 @@ https://prep-pilot-ai-kohl.vercel.app
 
 ### AI Integration
 
-- OpenRouter API
+- Gemini API
 - Large Language Models (LLMs)
 
 ### Deployment
@@ -104,7 +104,7 @@ MONGO_URI=your_mongodb_connection_string
 
 JWT_SECRET=your_secret_key
 
-OPENROUTER_API_KEY=your_openrouter_api_key
+GEMINI_API_KEY=your_gemini_api_key
 ```
 
 ### Frontend
