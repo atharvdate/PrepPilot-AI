@@ -1,50 +1,16 @@
-const axios = require("axios");
+const { GoogleGenAI } = require("@google/genai");
 const {
   conceptExplainPrompt,
   questionAnswerPrompt,
 } = require("../utils/prompts");
 
-const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+const ai = new GoogleGenAI({
+  apiKey: process.env.GEMINI_API_KEY,
+});
 
-// Fast free model
-const MODEL = "openai/gpt-oss-120b:free";
-
-// Helper function
-async function askAI(prompt) {
-  const response = await axios.post(
-    OPENROUTER_URL,
-    {
-      model: MODEL,
-
-      messages: [
-        {
-          role: "user",
-          content: prompt,
-        },
-      ],
-
-      response_format: {
-        type: "json_object",
-      },
-    },
-    {
-      timeout: 60000,
-
-      headers: {
-        Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
-        "Content-Type": "application/json",
-        "HTTP-Referer": "https://prep-pilot-ai-kohl.vercel.app",
-        "X-Title": "PrepPilot AI",
-      },
-    }
-  );
-
-  return response.data.choices[0].message.content;
-}
-
-// ===============================
+// -----------------------------
 // Generate Interview Questions
-// ===============================
+// -----------------------------
 const generateInterviewQuestions = async (req, res) => {
   try {
     const {
@@ -65,8 +31,6 @@ const generateInterviewQuestions = async (req, res) => {
       });
     }
 
-    console.time("Question Generation");
-
     const prompt = questionAnswerPrompt(
       role,
       experience,
@@ -74,43 +38,37 @@ const generateInterviewQuestions = async (req, res) => {
       numberOfQuestions
     );
 
-    const rawText = await askAI(prompt);
+    console.time("Question Generation");
+
+    const response = await ai.models.generateContent({
+      model: "gemini-3.5-flash",
+      contents: prompt,
+      config: {
+        responseMimeType: "application/json",
+      },
+    });
 
     console.timeEnd("Question Generation");
 
-    let cleaned = rawText.trim();
+    const rawText = response.text;
 
-    cleaned = cleaned
-      .replace(/^```json/i, "")
-      .replace(/^```/, "")
-      .replace(/```$/, "")
-      .trim();
-
-    const data = JSON.parse(cleaned);
+    const data = JSON.parse(rawText);
 
     return res.status(200).json(data);
   } catch (error) {
     console.error("QUESTION ERROR");
-
-    if (error.response) {
-      console.error(error.response.data);
-    } else {
-      console.error(error.message);
-    }
+    console.error(error);
 
     return res.status(500).json({
       message: "Failed to generate questions",
-      error:
-        error.response?.data?.error?.message ||
-        error.message ||
-        "Unknown Error",
+      error: error.message,
     });
   }
 };
 
-// ===============================
-// Generate Explanation
-// ===============================
+// -----------------------------
+// Generate Concept Explanation
+// -----------------------------
 const generateConceptExplanation = async (req, res) => {
   try {
     const { question } = req.body;
@@ -121,40 +79,36 @@ const generateConceptExplanation = async (req, res) => {
       });
     }
 
-    console.time("Concept Explanation");
-
     const prompt = conceptExplainPrompt(question);
 
-    const rawText = await askAI(prompt);
+    console.time("Concept Explanation");
+
+    const response = await ai.models.generateContent({
+      model: "gemini-3.5-flash",
+      contents: prompt,
+      config: {
+        responseMimeType: "application/json",
+      },
+    });
 
     console.timeEnd("Concept Explanation");
 
-    let cleaned = rawText.trim();
+    const rawText = response.text;
 
-    cleaned = cleaned
-      .replace(/^```json/i, "")
-      .replace(/^```/, "")
-      .replace(/```$/, "")
-      .trim();
+console.log("========== GEMINI RESPONSE ==========");
+console.log(rawText);
+console.log("=====================================");
 
-    const data = JSON.parse(cleaned);
+const data = JSON.parse(rawText);
 
     return res.status(200).json(data);
   } catch (error) {
     console.error("EXPLANATION ERROR");
-
-    if (error.response) {
-      console.error(error.response.data);
-    } else {
-      console.error(error.message);
-    }
+    console.error(error);
 
     return res.status(500).json({
       message: "Failed to generate explanation",
-      error:
-        error.response?.data?.error?.message ||
-        error.message ||
-        "Unknown Error",
+      error: error.message,
     });
   }
 };
