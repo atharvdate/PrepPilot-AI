@@ -4,16 +4,68 @@ const {
   questionAnswerPrompt,
 } = require("../utils/prompts");
 
-// @desc Generate interview questions
-// @route POST /api/ai/generate-questions
-// @access Private
+const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+
+// Fast free model
+const MODEL = "google/gemma-3-27b-it:free";
+
+// Helper function
+async function askAI(prompt) {
+  const response = await axios.post(
+    OPENROUTER_URL,
+    {
+      model: MODEL,
+
+      messages: [
+        {
+          role: "user",
+          content: prompt,
+        },
+      ],
+
+      response_format: {
+        type: "json_object",
+      },
+    },
+    {
+      timeout: 60000,
+
+      headers: {
+        Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+        "Content-Type": "application/json",
+        "HTTP-Referer": "https://prep-pilot-ai-kohl.vercel.app",
+        "X-Title": "PrepPilot AI",
+      },
+    }
+  );
+
+  return response.data.choices[0].message.content;
+}
+
+// ===============================
+// Generate Interview Questions
+// ===============================
 const generateInterviewQuestions = async (req, res) => {
   try {
-    const { role, experience, topicsToFocus, numberOfQuestions } = req.body;
+    const {
+      role,
+      experience,
+      topicsToFocus,
+      numberOfQuestions,
+    } = req.body;
 
-    if (!role || !experience || !topicsToFocus || !numberOfQuestions) {
-      return res.status(400).json({ message: "Missing required fields" });
+    if (
+      !role ||
+      experience === undefined ||
+      !topicsToFocus ||
+      !numberOfQuestions
+    ) {
+      return res.status(400).json({
+        message: "Missing required fields",
+      });
     }
+
+    console.time("Question Generation");
 
     const prompt = questionAnswerPrompt(
       role,
@@ -22,52 +74,43 @@ const generateInterviewQuestions = async (req, res) => {
       numberOfQuestions
     );
 
-    console.log("OPENROUTER KEY:", process.env.OPENROUTER_API_KEY);
-    const response = await axios.post(
-      "https://openrouter.ai/api/v1/chat/completions",
-      {
-        model: "nvidia/nemotron-3-ultra-550b-a55b:free",
-        messages: [
-          {
-            role: "user",
-            content: prompt,
-          },
-        ],
-      },
-      {
-        headers: {
-  Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
-  "Content-Type": "application/json",
-  "HTTP-Referer": "http://localhost:5173",
-  "X-Title": "PrepPilot AI",
-},
-      }
-    );
+    const rawText = await askAI(prompt);
 
-    const rawText = response.data.choices[0].message.content;
+    console.timeEnd("Question Generation");
 
-    const cleanedText = rawText
-      .replace(/^\s*```json\s*/i, "")
-      .replace(/\s*```$/i, "")
+    let cleaned = rawText.trim();
+
+    cleaned = cleaned
+      .replace(/^```json/i, "")
+      .replace(/^```/, "")
+      .replace(/```$/, "")
       .trim();
 
-    const data = JSON.parse(cleanedText);
+    const data = JSON.parse(cleaned);
 
-    res.status(200).json(data);
+    return res.status(200).json(data);
   } catch (error) {
-  console.log("STATUS:", error.response?.status);
-  console.log("DATA:", error.response?.data);
+    console.error("QUESTION ERROR");
 
-  res.status(500).json({
-    message: "Failed to generate questions",
-    error: error.response?.data || error.message,
-  });
-}
+    if (error.response) {
+      console.error(error.response.data);
+    } else {
+      console.error(error.message);
+    }
+
+    return res.status(500).json({
+      message: "Failed to generate questions",
+      error:
+        error.response?.data?.error?.message ||
+        error.message ||
+        "Unknown Error",
+    });
+  }
 };
 
-// @desc Generate explanation
-// @route POST /api/ai/generate-explanation
-// @access Private
+// ===============================
+// Generate Explanation
+// ===============================
 const generateConceptExplanation = async (req, res) => {
   try {
     const { question } = req.body;
@@ -78,43 +121,40 @@ const generateConceptExplanation = async (req, res) => {
       });
     }
 
+    console.time("Concept Explanation");
+
     const prompt = conceptExplainPrompt(question);
 
-    const response = await axios.post(
-      "https://openrouter.ai/api/v1/chat/completions",
-      {
-        model: "nvidia/nemotron-3-ultra-550b-a55b:free",
-        messages: [
-          {
-            role: "user",
-            content: prompt,
-          },
-        ],
-      },
-      {
-        headers: {
-          Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
-          "Content-Type": "application/json",
-        },
-      }
-    );
+    const rawText = await askAI(prompt);
 
-    const rawText = response.data.choices[0].message.content;
+    console.timeEnd("Concept Explanation");
 
-    const cleanedText = rawText
-      .replace(/^\s*```json\s*/i, "")
-      .replace(/\s*```$/i, "")
+    let cleaned = rawText.trim();
+
+    cleaned = cleaned
+      .replace(/^```json/i, "")
+      .replace(/^```/, "")
+      .replace(/```$/, "")
       .trim();
 
-    const data = JSON.parse(cleanedText);
+    const data = JSON.parse(cleaned);
 
-    res.status(200).json(data);
+    return res.status(200).json(data);
   } catch (error) {
-    console.error(error.response?.data || error.message);
+    console.error("EXPLANATION ERROR");
 
-    res.status(500).json({
+    if (error.response) {
+      console.error(error.response.data);
+    } else {
+      console.error(error.message);
+    }
+
+    return res.status(500).json({
       message: "Failed to generate explanation",
-      error: error.message,
+      error:
+        error.response?.data?.error?.message ||
+        error.message ||
+        "Unknown Error",
     });
   }
 };
